@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#133f3e">
+<title>Cifra2GP · 吉他弹唱谱库</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="catalog.js"></script>
+<script defer src="feedback.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="shell nav">
+<a href="#library" class="brand" aria-label="Cifra2GP 首页"><svg width="39" height="39" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="12" fill="#144842"/><path d="M9 19v5m5-11v14m6-19v24m6-19v14m5-11v5" fill="none" stroke="#fcdf93" stroke-width="3" stroke-linecap="round"/></svg>Cifra<span>2</span>GP</a>
+<nav><a href="#library" id="home">全部曲谱</a><a href="#favorites" id="favs">我的收藏</a></nav>
+<button id="about" class="soft" data-i="info">关于谱库</button>
+</div></header>
+<main class="shell">
+<section id="browse">
+<div id="hero"></div>
+<div class="tools">
+<h2 id="heading">吉他弹唱谱</h2><span id="total"></span>
+<label class="search"><span data-i="search"></span><input id="query" type="search" autocomplete="off" placeholder="搜索歌名或歌手" aria-label="搜索歌名或歌手"></label>
+<label class="sort"><span data-i="sort"></span><select id="sort" aria-label="曲目排序"><option value="default">默认排序</option><option value="views">播放量从高到低</option><option value="title">按歌名</option><option value="artist">按歌手</option><option value="duration">时长从短到长</option></select></label>
+</div>
+<div class="grid colhead"><span>#</span><span>歌曲</span><span>歌手</span><span>B 站播放量</span><span>时长</span><span></span></div>
+<div id="list"></div>
+<p id="viewsNote"></p>
+</section>
+<section id="viewer" hidden>
+<a id="back" data-i="back" href="#library">返回谱库</a>
+<div id="detail"></div>
+<div class="toolbar"><div class="partTools"><div id="tabs"></div>
+<button id="correct" data-i="comment" aria-pressed="false" aria-controls="feedbackBar" disabled>纠错</button></div>
+<div class="options"><select id="jump" aria-label="跳到乐段"></select><button id="follow" data-i="follow" aria-pressed="true">跟谱</button><button id="loop" data-i="loop" aria-pressed="false">循环本段</button></div>
+<div id="feedbackBar" hidden>
+<span>点选要纠错的小节</span><span id="feedbackState" role="status"></span>
+<button id="exportNotes" hidden>导出本曲笔记</button>
+<button id="refreshIssues" hidden>刷新</button><a id="allIssues" target="_blank" rel="noopener noreferrer" hidden>本曲讨论 ↗</a>
+<button id="finishFeedback">退出纠错</button>
+</div>
+</div>
+<div id="paper"></div>
+</section>
+<footer><span>© Cifra2GP　 /　吉他弹唱谱库</span><span id="context"></span></footer>
+</main>
+<aside id="dock" aria-label="播放器" hidden><div class="shell controls">
+<a id="playing"></a>
+<div class="transport"><button id="prev" aria-label="上一首" data-i="prev"></button><button id="toggle" aria-label="播放"></button><button id="next" aria-label="下一首" data-i="next"></button></div>
+<div class="seek"><time id="elapsed">0:00</time><input type="range" id="seek" aria-label="播放进度" min="0" max="1" step=".01" value="0"><time id="duration">0:00</time></div>
+<div class="actions"><button id="mixButton" aria-label="混音" title="各音轨音量与静音" aria-expanded="false" aria-controls="mixer" data-i="mix"><span>混音</span></button><select id="speed" aria-label="练习速度"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value=".9">0.9×</option><option selected value="1">1.0×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select><button id="continuous" aria-label="连续播放" title="连续播放" aria-pressed="false" data-i="queue"></button></div>
+</div>
+<section id="mixer" aria-label="音轨混音" hidden>
+<div class="mixHead"><strong>音轨音量</strong><button id="mixReset">恢复默认</button><button id="mixClose" aria-label="关闭混音" data-i="close"></button></div>
+<div class="channel" id="channel1">
+<button id="mute1"></button><label for="level1">节奏吉他</label>
+<input id="level1" type="range" min="0" max="100" value="100"><span id="percent1"></span>
+</div>
+<div class="channel" id="channel0">
+<button id="mute0"></button><label for="level0">人声旋律</label>
+<input id="level0" type="range" min="0" max="100" value="100"><span id="percent0"></span>
+</div>
+<div class="channel" id="channel2">
+<button id="mute2"></button><label for="level2">主奏吉他</label>
+<input id="level2" type="range" min="0" max="100" value="100"><span id="percent2"></span>
+</div>
+</section>
+</aside>
+<audio id="audio" preload="auto"></audio>
+<audio id="rhythm" preload="auto"></audio>
+<audio id="lead" preload="auto"></audio>
+<div role="status" id="notice" hidden></div>
+<dialog id="report" aria-labelledby="reportTitle">
+<button id="closeReport" data-i="close" aria-label="关闭纠错"></button>
+<h2 id="reportTitle">小节纠错</h2>
+<p id="reportSong"></p><div id="reportWhere"></div>
+<div id="threads"></div>
+<label for="problem">问题类型</label>
+<select id="problem"><option>音高或旋律</option><option>节奏或时值</option><option>和弦或指法</option><option>歌词或音节</option><option>谱面排版</option><option>其他</option></select>
+<label for="remark">哪里听起来或看起来不对？</label>
+<textarea id="remark" rows="4" maxlength="500" placeholder="例如，第 3 拍视频里扫的是 Em，谱上写成了 G。"></textarea>
+<div class="reportHint"><span id="visibility"></span><span id="charCount"></span></div>
+<div class="reportActions"><button id="removeNote" hidden>移除本机笔记</button><button id="copyNote" class="btn">复制反馈</button><button id="saveNote" class="btn primary">保存到本机</button>
+<a id="newIssue" class="btn primary" target="_blank" rel="noopener noreferrer" hidden>前往 GitHub 提交 ↗</a></div>
+<p id="reportStatus" role="status"></p>
+<textarea id="copyText" readonly hidden aria-label="复制以下完整反馈"></textarea>
+</dialog>
+<dialog id="help"><form method="dialog"><button aria-label="关闭" data-i="close"></button></form>
+<h2>关于 Cifra2GP</h2><p>把吉他弹唱视频整理成可以边听边练的 Guitar Pro 曲谱。每首歌都保留了对应的教学来源。</p>
+<h3>怎样跟谱练习？</h3><p>点歌名打开曲谱，点小节跳转。切换谱面不影响混音。点播放器的「混音」可单独调节每条音轨，点喇叭静音或恢复。选择乐段后打开「循环本段」，可以反复练习这一段。</p>
+<h3>发现谱子有误？</h3><p>切换到对应音轨，点「纠错」后选择小节。保存到本机的笔记仅自己可见，可按歌曲导出。若显示 GitHub 提交入口，需在跳转后的页面确认发布才能让大家看到。</p>
+<p>底部播放器可调速，最右边的按钮开启连续播放。按空格键播放或暂停，按 / 搜索。收藏只存在当前浏览器中。</p>
+<p>试听由 alphaTab 和 Sonivox 根据 GP 曲谱合成，音色与 Guitar Pro 有差别。谱面使用 <a href="Bravura-OFL.txt">Bravura 字体</a>。</p>
+</dialog>
+</body></html>
