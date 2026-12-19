@@ -136,12 +136,18 @@ function detail(s){
  <div class="cta">${start(s,true)}<a class="btn" download="${esc(s.artist+' - '+s.title+' - V'+s.version+'.gp')}" href="${s.download}">${icon('download')}下载 GP</a>${heart(s)}${location.protocol==='file:'?'':`<button id="share" aria-label="复制曲谱链接" title="复制曲谱链接">${icon('share')}</button>`}</div>
  <div class="links">${url('https://www.bilibili.com/video/'+s.id+'/','B 站演奏')}${url(s.cifra,'Cifra Club')}${url(s.youtube,'YouTube 教学')}<span id="position"></span></div>`;
 }
-function resetLoop(){loop=null;$('loop').setAttribute('aria-pressed','false')}
+let pass=0;
+function resetLoop(){
+ loop=null;pass=0;
+ $('loop').setAttribute('aria-pressed','false');
+ $('loopLabel').textContent='循环本段';$('loopInfo').hidden=true;
+}
 async function route(){
  feedback.reset();
  const [id,...path]=location.hash.slice(1).split('/'),s=find(id);
  const hash=location.hash;
  viewed=s||null;hit=-1;line=null;part=1;resetLoop();
+ $('loop').disabled=true;
  $('viewer').hidden=!s;$('browse').hidden=!!s;
  document.title=(s?s.title+' · '+s.artist:'吉他弹唱谱库')+' · Cifra2GP';
  if(!s)favorites=location.hash==='#favorites';
@@ -157,7 +163,7 @@ async function route(){
    const data=await fetchScore(s);if(viewed!==s||location.hash!==hash)return;
    if(!data.sections.length||data.sections[0][0]!==0)data.sections.unshift([0,'开头']);
    data.sections.forEach(([i,t])=>$('jump').add(new Option(`${i+1} · ${t}`,i)));
-   paint();feedback.ready(path);
+   paint();feedback.ready(path);$('loop').disabled=false;
  }catch{if(viewed===s)$('paper').innerHTML='<p class="empty">未能加载曲谱，请刷新，或下载 GP 文件。</p>'}
 }
 function paint(){
@@ -167,13 +173,29 @@ function paint(){
  $('paper').scrollLeft=0;line=null;hit=-1;draw();
 }
 const last=(a,fn)=>{for(let i=a.length-1;i>=0;i--)if(fn(a[i]))return i;return 0};
-function section(data,t){return last(data.sections,([i])=>data.time[i]<=t)}
+// Media currentTime can round a seek to just before a section boundary.
+function section(data,t){return last(data.sections,([i])=>data.time[i]<=t+.001)}
+function beginPass(){
+ $('loopPass').textContent='第 '+(++pass)+' 遍';
+ seekAll(loop[0]);hit=-1;
+}
 function markLoop(data,k){
- const index=data.sections[k][0],next=data.sections[k+1]?.[0];
- loop=[data.time[index],data.time[next]??data.end];$('loop').setAttribute('aria-pressed','true');
+ const [index,name]=data.sections[k],next=data.sections[k+1]?.[0]??data.time.length;
+ loop=[data.time[index],data.time[next]??data.end];pass=0;
+ $('jump').value=index;
+ $('loop').setAttribute('aria-pressed','true');
+ $('loopLabel').textContent='关闭循环';
+ const bars=next===index+1?String(next):`${index+1}–${next}`;
+ $('loopRange').textContent=`${name} · 第 ${bars} 小节 · ${clock(Math.round(loop[0]))}–${clock(Math.round(loop[1]))}`;
+ $('loopPass').textContent='第 1 遍';pass=1;
+ $('loopInfo').hidden=false;
 }
 function seekTo(t,autoplay=false){
- if(loop&&(t<loop[0]||t>=loop[1]))resetLoop();
+ if(loop&&(t<loop[0]||t>=loop[1])){
+   const data=getData();
+   if(data&&current===viewed)markLoop(data,section(data,t));
+   else resetLoop();
+ }
  seekAll(t);hit=-1;draw();if(autoplay)play();
 }
 function practice(t){
@@ -213,7 +235,7 @@ function locate(t,data){
 }
 function draw(){
  if(!current)return;
-  const t=p.currentTime;
+ const t=pendingSeek??p.currentTime;
  $('elapsed').textContent=clock(t);$('seek').value=t;
  if(current===viewed)locate(t,getData());
 }
@@ -459,8 +481,11 @@ function step(d){
  if(viewed&&viewed===current&&viewed!==next)location.hash=next.id;
  load(next);play();
 }
+function checkLoop(){
+ if(loop&&!p.paused&&!p.seeking&&pendingSeek===null&&p.currentTime>=loop[1])beginPass();
+}
 function tick(){
- if(loop&&!p.paused&&p.currentTime>=loop[1]-.025)seekAll(loop[0]);
+ checkLoop();
  draw();if(!p.paused)frame=requestAnimationFrame(tick);
 }
 p.onplay=()=>{sync();line?.querySelector('.shade')?.remove();line?.querySelector('.cursor')?.remove();line=null;cancelAnimationFrame(frame);tick()};
@@ -469,8 +494,8 @@ p.onpause=()=>{
  if(requested&&!waiting&&!p.ended)pause();
  cancelAnimationFrame(frame);sync();draw();
 };
-p.ontimeupdate=()=>{align();if(loop&&!p.paused&&p.currentTime>=loop[1])seekAll(loop[0]);if(p.paused)draw()};
-p.onended=()=>{if(!requested||!p.ended)return;pause();if(loop)seekTo(loop[0],true);else if($('continuous').getAttribute('aria-pressed')==='true')step(1);else sync()};
+p.ontimeupdate=()=>{checkLoop();align();if(p.paused)draw()};
+p.onended=()=>{if(!requested||!p.ended)return;pause();if(loop){beginPass();play()}else if($('continuous').getAttribute('aria-pressed')==='true')step(1);else sync()};
 p.onseeked=draw;
 $('directAudio').onclick=pause;
 $('toggle').onclick=()=>toggle(current);
@@ -484,12 +509,11 @@ $('loop').onclick=()=>{
  if(loop){resetLoop();return}
  const data=getData();if(!data)return;
  if(current!==viewed)load(viewed);
- markLoop(data,section(data,p.currentTime));seekTo(loop[0],true);
+ markLoop(data,section(data,pendingSeek??p.currentTime));seekTo(loop[0],true);
 };
 $('jump').onchange=e=>{
  const data=getData(),x=Number(e.target.value);
  if(!data)return;
- if(loop)markLoop(data,section(data,data.time[x]));
  practice(data.time[x]);
 };
 $('paper').onclick=e=>{

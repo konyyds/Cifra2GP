@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#133f3e">
 <title>Cifra2GP · 吉他弹唱谱库</title>
-<link rel="stylesheet" href="style.css?v=mobile1">
+<link rel="stylesheet" href="style.css?v=loop2">
 <script defer src="catalog.js"></script>
 <script defer src="feedback.js"></script>
-<script defer src="app.js?v=mobile1"></script>
+<script defer src="app.js?v=loop2"></script>
 </head>
 <body>
 <header><div class="shell nav">
@@ -33,7 +33,8 @@
 <div id="detail"></div>
 <div class="toolbar"><div class="partTools"><div id="tabs"></div>
 <button id="correct" data-i="comment" aria-pressed="false" aria-controls="feedbackBar" disabled>纠错</button></div>
-<div class="options"><select id="jump" aria-label="跳到乐段"></select><button id="follow" data-i="follow" aria-pressed="true">跟谱</button><button id="loop" data-i="loop" aria-pressed="false">循环本段</button></div>
+<div class="options"><select id="jump" aria-label="跳到乐段"></select><button id="follow" data-i="follow" aria-pressed="true">跟谱</button><button id="loop" data-i="loop" aria-pressed="false" disabled><span id="loopLabel">循环本段</span></button></div>
+<div id="loopInfo" hidden><strong id="loopRange"></strong><span id="loopPass"></span></div>
 <div id="feedbackBar" hidden>
 <span>点选要纠错的小节</span><span id="feedbackState" role="status"></span>
 <button id="exportNotes" hidden>导出本曲笔记</button>
@@ -90,7 +91,8 @@
 </dialog>
 <dialog id="help"><form method="dialog"><button aria-label="关闭" data-i="close"></button></form>
 <h2>关于 Cifra2GP</h2><p>把吉他弹唱视频整理成可以边听边练的 Guitar Pro 曲谱。每首歌都保留了对应的教学来源。</p>
-<h3>怎样跟谱练习？</h3><p>点歌名打开曲谱，点小节跳转。切换谱面不影响混音。点播放器的「混音」可单独调节每条音轨，点喇叭静音或恢复。选择乐段后打开「循环本段」，可以反复练习这一段。</p>
+<h3>怎样跟谱练习？</h3><p>点歌名打开曲谱，点小节跳转。切换谱面不影响混音。点播放器的「混音」可单独调节每条音轨，点喇叭静音或恢复。</p>
+<p>「循环本段」从当前乐段开头播放，到段尾自动回到开头。换乐段、点谱或拖动进度条会跟着切换循环范围。再点「关闭循环」即可继续顺序播放。</p>
 <h3>发现谱子有误？</h3><p>切换到对应音轨，点「纠错」后选择小节。保存到本机的笔记仅自己可见，可按歌曲导出。若显示 GitHub 提交入口，需在跳转后的页面确认发布才能让大家看到。</p>
 <p>底部播放器可调速，最右边的按钮开启连续播放。按空格键播放或暂停，按 / 搜索。收藏只存在当前浏览器中。</p>
 <p>试听由 alphaTab 和 Sonivox 根据 GP 曲谱合成，音色与 Guitar Pro 有差别。谱面使用 <a href="Bravura-OFL.txt">Bravura 字体</a>。</p>
