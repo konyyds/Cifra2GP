@@ -22,7 +22,7 @@ function icon(k,solid=false){
  const fill=solid||['play','pause','next','prev'].includes(k);
  return `<svg aria-hidden="true" viewBox="0 0 24 24" class="ico"><path d="${symbols[k]}" stroke="currentColor" stroke-width="${fill?1:1.8}" stroke-linecap="round" stroke-linejoin="round" fill="${fill?'currentColor':'none'}"/></svg>`;
 }
-const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const find=id=>songs.find(s=>s.id===id);
 const palette=[['#ffb28a','#fff4bf','#df6347','#146861','#112f38'],['#e89193','#fee6d4','#bc5051','#8f3148','#482342'],['#6393bd','#f5de9e','#437a90','#fbd397','#132b48'],['#f8ca41','#fff6ce','#d6803a','#405c4c','#143738'],['#c8b1e6','#fff5e3','#b07e96','#854b63','#362c46'],['#cbd1a2','#fff4c5','#819960','#405e42','#1b3c37'],['#df8360','#fff0b8','#ad4637','#593e49','#312943'],['#81c2bf','#fff2c8','#359395','#e75835','#142e42']];
@@ -79,10 +79,10 @@ function songRow(s){
 }
 function viewNote(){
  const dates=[...new Set(order.filter(s=>s.viewsAt).map(s=>s.viewsAt.slice(0,10)))].sort();
- $('viewsNote').textContent=dates.length?'B 站播放量采集于 '+dates[0]+(dates.length>1?' 至 '+dates.at(-1):'')+'，点击数字查看原视频。':'';
+ $('viewsNote').textContent=dates.length?'B 站播放量采集于 '+dates[0]+(dates.length>1?' 至 '+dates[dates.length-1]:'')+'，点击数字查看原视频。':'';
 }
 const featured=songs.find(s=>s.approved)||songs[0];
-let current=null, viewed=null, order=songs, playlist=songs, favorites=false, part=1, hit=-1, line=null, loop=null, trackId=0, frame=0;
+let current=null, viewed=null, order=songs, playlist=songs, favorites=false, part=1, hit=-1, line=null, loop=null, frame=0;
 function filtered(){
  let q=$('query').value.trim().toLowerCase().split(/\s+/);
  let list=songs.filter(s=>(!favorites||likes.has(s.id))&&q.every(w=>(s.title+' '+s.artist).toLowerCase().includes(w)));
@@ -199,7 +199,7 @@ function locate(t,data){
    if(changed&&follow&&!p.paused){
      const rect=line.getBoundingClientRect();
      if(rect.top<document.querySelector('.toolbar').offsetHeight+6||rect.bottom>window.innerHeight-$('dock').offsetHeight-8)
-       line.scrollIntoView({block:'center',behavior:'instant'});
+       line.scrollIntoView({block:'center'});
    }
  }
  const chord=data.chords[last(data.chords,o=>o[0]<=t)];
@@ -213,7 +213,7 @@ function locate(t,data){
 }
 function draw(){
  if(!current)return;
- const t=p.currentTime;
+  const t=p.currentTime;
  $('elapsed').textContent=clock(t);$('seek').value=t;
  if(current===viewed)locate(t,getData());
 }
@@ -230,11 +230,109 @@ function sync(){
 // Each score owns its mix for this visit. Muting never stops a stem's clock.
 const names=['人声旋律','节奏吉他','主奏吉他'];
 const channels=[p,$('rhythm'),$('lead')],mixes=new Map();
-let stems=[],mix=[],requested=false,waiting=false;
+// Phone browsers may only permit one active media element. Keep the same
+// native player for streaming, custom mixes, speed changes and score sync.
+const device=window.navigator||{};
+const single=location.protocol!=='file:'&&(device.maxTouchPoints>0||
+ /Android|Mobile|iPhone|iPad|HarmonyOS/i.test(device.userAgent||'')||
+ window.matchMedia?.('(pointer: coarse)')?.matches);
+let stems=[],mix=[],requested=false,waiting=false,playAttempt=0,watchdog;
+let pendingSeek=null,mixTimer,mixRequest=0,decoding=null,mixURL='',mixAbort;
+function playStatus(message='',backup=false){
+ $('playMessage').textContent=message;
+ $('playState').hidden=!message;
+ $('directAudio').hidden=!backup;
+}
+function buffering(){
+ if(!requested||p.ended)return;
+ playStatus('正在缓冲…');
+ clearTimeout(watchdog);
+ const before=p.currentTime;
+ watchdog=setTimeout(()=>{
+   if(requested&&p.currentTime===before)playStatus('加载较慢，可暂停后重试。',true);
+ },8000);
+}
+function playing(){
+ clearTimeout(watchdog);playStatus();
+}
+function mixStatus(text=''){
+ $('mixState').textContent=text;$('mixState').hidden=!text;
+}
+function cancelMix(){
+ clearTimeout(mixTimer);mixRequest++;mixAbort?.abort();decoding=null;
+ if(mixURL)URL.revokeObjectURL(mixURL);
+ mixURL='';mixStatus();
+}
+async function decodeTracks(song){
+ const Decoder=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+ const decoder=new Decoder(1,1,24000);
+ const controller=new AbortController();
+ mixAbort=controller;
+ const limit=setTimeout(()=>controller.abort(),45000);
+ try{
+   return await Promise.all(Array.from({length:song.tracks},async(_,i)=>{
+     const r=await fetch(song.base+'.'+i+'.mp3',{signal:controller.signal});
+     if(!r.ok)throw Error('track');
+     const audio=await decoder.decodeAudioData(await r.arrayBuffer());
+     return audio.getChannelData(0);
+   }));
+ }finally{clearTimeout(limit)}
+}
+// Build a mono 16-bit PCM file only after a mix adjustment. Native playback
+// keeps pitch correction, seeking and looping working at every speed.
+function wavMix(tracks,levels){
+ const frames=Math.min(...tracks.map(t=>t.length));
+ const bytes=new ArrayBuffer(44+2*frames),view=new DataView(bytes);
+ for(const [offset,label] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']]){
+   for(let i=0;i<label.length;i++)view.setUint8(offset+i,label.charCodeAt(i));
+ }
+ for(const [k,v] of [[4,36+frames*2],[16,16],[24,24000],[28,48000],[40,frames*2]])view.setUint32(k,v,true);
+ for(const [k,v] of [[20,1],[22,1],[32,2],[34,16]])view.setUint16(k,v,true);
+ const [a,b,c]=tracks,[x,y,z]=levels;
+ for(let j=0;j<frames;j++){
+   const sample=a[j]*x+b[j]*y+(c?c[j]*z:0);
+   view.setInt16(44+j*2,Math.max(-32768,Math.min(32767,sample*32767)),true);
+ }
+ return new Blob([bytes],{type:'audio/wav'});
+}
+function replaceMix(url){
+ const old=mixURL,resume=requested,t=pendingSeek??p.currentTime;
+ if(!old&&!url)return;
+ pause();mixURL=url;
+ p.src=url||current.base+'.mix.mp3';
+ if(old)URL.revokeObjectURL(old);
+ setSpeed();seekAll(t);
+ if(resume)play();
+}
+function scheduleMix(){
+ const id=++mixRequest;
+ clearTimeout(mixTimer);
+ const levels=mix.map(m=>m.muted?0:m.level/100);
+ p.muted=levels.every(x=>x===0);
+ if(p.muted||levels.every(x=>x===1)){
+   mixStatus();replaceMix('');return;
+ }
+ mixStatus('正在准备分轨，合奏会继续播放…');
+ mixTimer=setTimeout(async()=>{
+   try{
+     if(!decoding)decoding=decodeTracks(current);
+     const data=await decoding;
+     if(id!==mixRequest)return;
+     replaceMix(URL.createObjectURL(wavMix(data,levels)));
+     mixStatus();
+   }catch{
+     if(id!==mixRequest)return;
+     decoding=null;mixAbort?.abort();
+     $('mixReset').onclick();
+     mixStatus('分轨载入失败，已恢复合奏。');
+     notify('分轨载入失败，已恢复合奏。');
+   }
+ },180);
+}
 function applyMix(){
- stems.forEach((audio,i)=>{
-   const {level,muted}=mix[i],shown=muted?0:level;
-   audio.volume=shown/100;audio.muted=muted;
+ mix.forEach(({level,muted},i)=>{
+   const shown=muted?0:level;
+   if(!single){stems[i].volume=shown/100;stems[i].muted=muted}
    const button=$('mute'+i),input=$('level'+i);
    button.innerHTML=icon(muted?'muted':'speaker');
    button.title=(muted?'恢复':'静音')+names[i];
@@ -244,6 +342,7 @@ function applyMix(){
    $('channel'+i).classList.toggle('silent',muted);
  });
  $('mixButton').classList.toggle('changed',mix.some(m=>m.muted||m.level!==100));
+ if(single)scheduleMix();
 }
 channels.forEach((audio,i)=>{
  $('level'+i).oninput=e=>{
@@ -271,8 +370,14 @@ function setSpeed(){
    a.preservesPitch=true;
  }
 }
-function seekAll(t){for(const a of stems)a.currentTime=t}
+function seekAll(t){
+ if(single&&!p.readyState){pendingSeek=t;return}
+ pendingSeek=null;
+ for(const a of stems)a.currentTime=t;
+}
+p.onloadedmetadata=()=>{if(pendingSeek!==null)seekAll(pendingSeek)};
 function pause(){
+ playAttempt++;playing();
  requested=false;waiting=false;
  for(const a of stems)a.pause();
  sync();
@@ -287,6 +392,7 @@ function align(){
  }
 }
 function stall(){
+ if(single){buffering();return}
  if(!requested||waiting||p.ended||stems.every(a=>a.readyState>=3||a.ended))return;
  waiting=true;
  for(const a of stems)a.pause();
@@ -299,43 +405,52 @@ function resume(){
 function alignPaused(){
  for(const a of stems)if(a!==p&&Math.abs(a.currentTime-p.currentTime)>.015)a.currentTime=p.currentTime;
 }
-function playbackError(){
+function playbackError(err){
  if(!requested)return;
- pause();notify('音轨加载失败，请点播放重试，或检查音频文件。');
+ pause();
+ playStatus(err?.name==='NotAllowedError'?'浏览器阻止了播放，请再点一次播放。':'音频加载失败，请重试。',true);
 }
 for(const a of channels){
  a.onwaiting=()=>{if(stems.includes(a))stall()};
  a.oncanplay=resume;
- a.onplaying=align;
+ a.onplaying=()=>{if(a===p&&requested)playing();align()};
  a.onerror=()=>{if(stems.includes(a)&&a.error)playbackError()};
 }
 function load(s){
- trackId++;pause();resetLoop();
+ pause();cancelMix();pendingSeek=null;resetLoop();
  if(line){line.querySelector('.shade')?.remove();line.querySelector('.cursor')?.remove()}
  line=null;hit=-1;current=s;
  playlist=order.includes(s)?[...order]:songs;
  $('playing').href='#'+s.id;$('playing').innerHTML=`<div class="item">${item(s)}</div>`;
  $('duration').textContent=clock(s.end);$('seek').max=s.end;$('dock').hidden=false;
- stems=channels.slice(0,s.tracks);
- if(!mixes.has(s.id))mixes.set(s.id,stems.map(()=>({level:100,muted:false})));
+ stems=single?[p]:channels.slice(0,s.tracks);
+ $('directAudio').href=s.base+'.mix.mp3';
+ if(!mixes.has(s.id))mixes.set(s.id,Array.from({length:s.tracks},()=>({level:100,muted:false})));
  mix=mixes.get(s.id);
  channels.forEach((a,i)=>{
    $('channel'+i).hidden=i>=s.tracks;
-   if(i<s.tracks)a.src=s.base+'.'+i+'.mp3';
+   if(single&&i===0)a.src=s.base+'.mix.mp3';
+   else if(!single&&i<s.tracks)a.src=s.base+'.'+i+'.mp3';
    else if(a.hasAttribute('src')){a.removeAttribute('src');a.load()}
  });
- seekAll(0);setSpeed();applyMix();
+ setSpeed();applyMix();
  if($('position'))$('position').textContent='';
  sync();draw();
 }
 function play(){
- const id=trackId;
+ const attempt=++playAttempt;
  if(p.ended)seekAll(0);
  requested=true;waiting=false;
  alignPaused();
- Promise.all(stems.map(a=>a.play())).catch(e=>{
-   if(id===trackId&&e.name!=='AbortError')playbackError();
- });
+ if(single)buffering();
+ try{
+   if(p.error){const t=p.currentTime;p.load();if(t)seekAll(t)}
+   Promise.all(stems.map(a=>a.play())).then(()=>{
+     if(attempt===playAttempt&&requested&&!p.paused)playing();
+   }).catch(e=>{
+     if(attempt===playAttempt&&!waiting)playbackError(e);
+   });
+ }catch(e){playbackError(e)}
  sync();
 }
 function toggle(s){if(current!==s)load(s);if(!requested){hit=-1;play()}else pause()}
@@ -357,6 +472,7 @@ p.onpause=()=>{
 p.ontimeupdate=()=>{align();if(loop&&!p.paused&&p.currentTime>=loop[1])seekAll(loop[0]);if(p.paused)draw()};
 p.onended=()=>{if(!requested||!p.ended)return;pause();if(loop)seekTo(loop[0],true);else if($('continuous').getAttribute('aria-pressed')==='true')step(1);else sync()};
 p.onseeked=draw;
+$('directAudio').onclick=pause;
 $('toggle').onclick=()=>toggle(current);
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('speed').onchange=setSpeed;

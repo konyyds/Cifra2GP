@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#133f3e">
 <title>Cifra2GP · 吉他弹唱谱库</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=mobile1">
 <script defer src="catalog.js"></script>
 <script defer src="feedback.js"></script>
-<script defer src="app.js"></script>
+<script defer src="app.js?v=mobile1"></script>
 </head>
 <body>
 <header><div class="shell nav">
@@ -53,6 +53,7 @@
 </div>
 <section id="mixer" aria-label="音轨混音" hidden>
 <div class="mixHead"><strong>音轨音量</strong><button id="mixReset">恢复默认</button><button id="mixClose" aria-label="关闭混音" data-i="close"></button></div>
+<div id="mixState" role="status" hidden></div>
 <div class="channel" id="channel1">
 <button id="mute1"></button><label for="level1">节奏吉他</label>
 <input id="level1" type="range" min="0" max="100" value="100"><span id="percent1"></span>
@@ -66,8 +67,9 @@
 <input id="level2" type="range" min="0" max="100" value="100"><span id="percent2"></span>
 </div>
 </section>
+<div id="playState" role="status" hidden><span id="playMessage"></span><a id="directAudio" target="_blank" rel="noopener" hidden>直接听合奏 ↗</a></div>
 </aside>
-<audio id="audio" preload="auto"></audio>
+<audio id="audio" preload="auto" playsinline webkit-playsinline></audio>
 <audio id="rhythm" preload="auto"></audio>
 <audio id="lead" preload="auto"></audio>
 <div role="status" id="notice" hidden></div>
