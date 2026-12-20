@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#133f3e">
 <title>Cifra2GP · 吉他弹唱谱库</title>
-<link rel="stylesheet" href="style.css?v=loop2">
+<link rel="stylesheet" href="style.css?v=queue1">
 <script defer src="catalog.js"></script>
 <script defer src="feedback.js"></script>
-<script defer src="app.js?v=loop2"></script>
+<script defer src="app.js?v=queue1"></script>
 </head>
 <body>
 <header><div class="shell nav">
@@ -50,8 +50,14 @@
 <a id="playing"></a>
 <div class="transport"><button id="prev" aria-label="上一首" data-i="prev"></button><button id="toggle" aria-label="播放"></button><button id="next" aria-label="下一首" data-i="next"></button></div>
 <div class="seek"><time id="elapsed">0:00</time><input type="range" id="seek" aria-label="播放进度" min="0" max="1" step=".01" value="0"><time id="duration">0:00</time></div>
-<div class="actions"><button id="mixButton" aria-label="混音" title="各音轨音量与静音" aria-expanded="false" aria-controls="mixer" data-i="mix"><span>混音</span></button><select id="speed" aria-label="练习速度"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value=".9">0.9×</option><option selected value="1">1.0×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select><button id="continuous" aria-label="连续播放" title="连续播放" aria-pressed="false" data-i="queue"></button></div>
+<div class="actions"><button id="mixButton" aria-label="混音" title="各音轨音量与静音" aria-expanded="false" aria-controls="mixer" data-i="mix"><span>混音</span></button><select id="speed" aria-label="练习速度"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value=".9">0.9×</option><option selected value="1">1.0×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select><button id="queueButton" aria-label="播放列表" title="播放列表" aria-expanded="false" aria-controls="queuePanel" data-i="queue"></button></div>
 </div>
+<section id="queuePanel" aria-label="播放列表" hidden>
+<div class="mixHead"><strong>播放列表 <small id="queueCount"></small></strong>
+<button id="continuous" aria-pressed="false">连续播放</button>
+<button id="queueClose" aria-label="关闭播放列表" data-i="close"></button></div>
+<ol id="queueList"></ol>
+</section>
 <section id="mixer" aria-label="音轨混音" hidden>
 <div class="mixHead"><strong>音轨音量</strong><button id="mixReset">恢复默认</button><button id="mixClose" aria-label="关闭混音" data-i="close"></button></div>
 <div id="mixState" role="status" hidden></div>
@@ -94,7 +100,7 @@
 <h3>怎样跟谱练习？</h3><p>点歌名打开曲谱，点小节跳转。切换谱面不影响混音。点播放器的「混音」可单独调节每条音轨，点喇叭静音或恢复。</p>
 <p>「循环本段」从当前乐段开头播放，到段尾自动回到开头。换乐段、点谱或拖动进度条会跟着切换循环范围。再点「关闭循环」即可继续顺序播放。</p>
 <h3>发现谱子有误？</h3><p>切换到对应音轨，点「纠错」后选择小节。保存到本机的笔记仅自己可见，可按歌曲导出。若显示 GitHub 提交入口，需在跳转后的页面确认发布才能让大家看到。</p>
-<p>底部播放器可调速，最右边的按钮开启连续播放。按空格键播放或暂停，按 / 搜索。收藏只存在当前浏览器中。</p>
+<p>点播放器最右侧的按钮打开播放列表，点歌名切歌。列表顶部可单独开关连续播放。按空格键播放或暂停，按 / 搜索。收藏只存在当前浏览器中。</p>
 <p>试听由 alphaTab 和 Sonivox 根据 GP 曲谱合成，音色与 Guitar Pro 有差别。谱面使用 <a href="Bravura-OFL.txt">Bravura 字体</a>。</p>
 </dialog>
 </body></html>

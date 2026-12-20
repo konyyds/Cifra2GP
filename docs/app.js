@@ -377,14 +377,45 @@ channels.forEach((audio,i)=>{
 $('mixReset').onclick=()=>{
  mix.forEach(m=>{m.level=100;m.muted=false});applyMix();
 };
+function renderQueue(){
+ $('queueCount').textContent=playlist.length+' 首';
+ const list=$('queueList');
+ list.innerHTML=playlist.map((s,i)=>`<li><button data-queue="${s.id}" aria-current="${s===current}">
+   <span class="queueIndex">${s===current?icon('music'):i+1}</span>
+   <span class="thumb">${cover(s)}</span>
+   <span class="queueTitle"><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></span>
+   <time>${clock(s.end)}</time></button></li>`).join('');
+ const row=list.querySelector('[aria-current="true"]');
+ if(row)list.scrollTop=Math.max(0,row.offsetTop-(list.clientHeight-row.offsetHeight)/2);
+}
+function showQueue(open){
+ if(open)showMixer(false);
+ $('queuePanel').hidden=!open;
+ $('queueButton').setAttribute('aria-expanded',String(open));
+ if(open)renderQueue();
+}
+$('queueButton').onclick=()=>showQueue($('queuePanel').hidden);
+$('queueClose').onclick=()=>{showQueue(false);$('queueButton').focus()};
+$('queueList').onclick=e=>{
+ const row=e.target.closest('[data-queue]');
+ const song=row&&playlist.find(s=>s.id===row.dataset.queue);
+ if(!song)return;
+ $('queueClose').onclick();
+ if(viewed&&viewed!==song)location.hash=song.id;
+ if(song!==current)load(song,playlist);
+ if(!requested)play();
+};
 function showMixer(open){
+ if(open)showQueue(false);
  $('mixer').hidden=!open;
  $('mixButton').setAttribute('aria-expanded',String(open));
 }
 $('mixButton').onclick=()=>showMixer($('mixer').hidden);
 $('mixClose').onclick=()=>{showMixer(false);$('mixButton').focus()};
 document.addEventListener('pointerdown',e=>{
- if(!$('mixer').hidden&&!e.target.closest('#dock'))showMixer(false);
+ if(e.target.closest('#dock'))return;
+ if(!$('mixer').hidden)showMixer(false);
+ if(!$('queuePanel').hidden)showQueue(false);
 });
 function setSpeed(){
  for(const a of stems){
@@ -438,11 +469,12 @@ for(const a of channels){
  a.onplaying=()=>{if(a===p&&requested)playing();align()};
  a.onerror=()=>{if(stems.includes(a)&&a.error)playbackError()};
 }
-function load(s){
+function load(s,queue=order.includes(s)?order:songs){
  pause();cancelMix();pendingSeek=null;resetLoop();
  if(line){line.querySelector('.shade')?.remove();line.querySelector('.cursor')?.remove()}
  line=null;hit=-1;current=s;
- playlist=order.includes(s)?[...order]:songs;
+ playlist=[...queue];
+ if(!$('queuePanel').hidden)renderQueue();
  $('playing').href='#'+s.id;$('playing').innerHTML=`<div class="item">${item(s)}</div>`;
  $('duration').textContent=clock(s.end);$('seek').max=s.end;$('dock').hidden=false;
  stems=single?[p]:channels.slice(0,s.tracks);
@@ -479,7 +511,7 @@ function toggle(s){if(current!==s)load(s);if(!requested){hit=-1;play()}else paus
 function step(d){
  const next=playlist[(playlist.indexOf(current)+d+playlist.length)%playlist.length];
  if(viewed&&viewed===current&&viewed!==next)location.hash=next.id;
- load(next);play();
+ load(next,playlist);play();
 }
 function checkLoop(){
  if(loop&&!p.paused&&!p.seeking&&pendingSeek===null&&p.currentTime>=loop[1])beginPass();
@@ -503,7 +535,7 @@ $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('speed').onchange=setSpeed;
 $('seek').oninput=e=>seekTo(Number(e.target.value));
 function flip(id){let b=$(id),v=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(v));return v}
-$('continuous').onclick=()=>notify(flip('continuous')?'已开启列表连播':'已关闭连播');
+$('continuous').onclick=()=>flip('continuous');
 $('follow').onclick=()=>{if(flip('follow')&&current===viewed&&line)line.scrollIntoView({block:'center'})};
 $('loop').onclick=()=>{
  if(loop){resetLoop();return}
@@ -547,6 +579,7 @@ $('home').onclick=$('favs').onclick=()=>{$('query').value='';if(!viewed)listSong
 $('sort').onchange=listSongs;$('query').oninput=listSongs;
 document.addEventListener('keydown',e=>{
  if($('report').open)return;
+ if(e.key==='Escape'&&!$('queuePanel').hidden){$('queueClose').onclick();return}
  if(e.key==='Escape'&&!$('mixer').hidden){$('mixClose').onclick();return}
  if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||$('help').open||e.target.closest('input,select,button'))return;
  if(e.key===' '&&(viewed||current)){e.preventDefault();toggle(viewed||current)}
