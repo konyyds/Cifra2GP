@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#133f3e">
 <title>Cifra2GP · 吉他弹唱谱库</title>
-<link rel="stylesheet" href="style.css?v=queue1">
+<link rel="stylesheet" href="style.css?v=feedback2">
 <script defer src="catalog.js"></script>
-<script defer src="feedback.js"></script>
+<script defer src="feedback.js?v=feedback2"></script>
 <script defer src="app.js?v=queue1"></script>
 </head>
 <body>
@@ -36,7 +36,7 @@
 <div class="options"><select id="jump" aria-label="跳到乐段"></select><button id="follow" data-i="follow" aria-pressed="true">跟谱</button><button id="loop" data-i="loop" aria-pressed="false" disabled><span id="loopLabel">循环本段</span></button></div>
 <div id="loopInfo" hidden><strong id="loopRange"></strong><span id="loopPass"></span></div>
 <div id="feedbackBar" hidden>
-<span>点选要纠错的小节</span><span id="feedbackState" role="status"></span>
+<span>点小节提问或回复已有纠错</span><span id="feedbackState" role="status"></span>
 <button id="exportNotes" hidden>导出本曲笔记</button>
 <button id="refreshIssues" hidden>刷新</button><a id="allIssues" target="_blank" rel="noopener noreferrer" hidden>本曲讨论 ↗</a>
 <button id="finishFeedback">退出纠错</button>
@@ -88,18 +88,21 @@
 <label for="problem">问题类型</label>
 <select id="problem"><option>音高或旋律</option><option>节奏或时值</option><option>和弦或指法</option><option>歌词或音节</option><option>谱面排版</option><option>其他</option></select>
 <label for="remark">哪里听起来或看起来不对？</label>
-<textarea id="remark" rows="4" maxlength="500" placeholder="例如，第 3 拍视频里扫的是 Em，谱上写成了 G。"></textarea>
+<textarea id="remark" rows="4" maxlength="500" aria-describedby="visibility copyHint" placeholder="例如，第 3 拍视频里扫的是 Em，谱上写成了 G。"></textarea>
 <div class="reportHint"><span id="visibility"></span><span id="charCount"></span></div>
-<div class="reportActions"><button id="removeNote" hidden>移除本机笔记</button><button id="copyNote" class="btn">复制反馈</button><button id="saveNote" class="btn primary">保存到本机</button>
+<div class="reportActions"><button id="removeNote" hidden>移除本机笔记</button><button id="copyNote" class="btn">复制反馈</button>
 <a id="newIssue" class="btn primary" target="_blank" rel="noopener noreferrer" hidden>前往 GitHub 提交 ↗</a></div>
 <p id="reportStatus" role="status"></p>
 <textarea id="copyText" readonly hidden aria-label="复制以下完整反馈"></textarea>
+<p id="copyHint">也可复制反馈，粘贴到<a id="feedbackVideo" target="_blank" rel="noopener noreferrer">B 站原视频 ↗</a>的评论区发送。复制会附上曲名和小节位置。</p>
 </dialog>
 <dialog id="help"><form method="dialog"><button aria-label="关闭" data-i="close"></button></form>
 <h2>关于 Cifra2GP</h2><p>把吉他弹唱视频整理成可以边听边练的 Guitar Pro 曲谱。每首歌都保留了对应的教学来源。</p>
 <h3>怎样跟谱练习？</h3><p>点歌名打开曲谱，点小节跳转。切换谱面不影响混音。点播放器的「混音」可单独调节每条音轨，点喇叭静音或恢复。</p>
 <p>「循环本段」从当前乐段开头播放，到段尾自动回到开头。换乐段、点谱或拖动进度条会跟着切换循环范围。再点「关闭循环」即可继续顺序播放。</p>
-<h3>发现谱子有误？</h3><p>切换到对应音轨，点「纠错」后选择小节。保存到本机的笔记仅自己可见，可按歌曲导出。若显示 GitHub 提交入口，需在跳转后的页面确认发布才能让大家看到。</p>
+<h3>发现谱子有误？</h3><p>选好音轨，点「纠错」再点小节。已有相同问题时，点「查看或回复」补充意见。</p>
+<p>新问题请写明第几拍、哪里有误。点「前往 GitHub 提交」，登录后保留预填的标题编号，点「Create issue」公开发布。回到谱面点「刷新」可查看本版未解决的反馈，刚发布的内容可能稍后才显示。</p>
+<p>没有 GitHub 账号？点「复制反馈」，到 B 站原视频评论区粘贴并发送。B 站评论不会同步到谱面。</p>
 <p>点播放器最右侧的按钮打开播放列表，点歌名切歌。列表顶部可单独开关连续播放。按空格键播放或暂停，按 / 搜索。收藏只存在当前浏览器中。</p>
 <p>试听由 alphaTab 和 Sonivox 根据 GP 曲谱合成，音色与 Guitar Pro 有差别。谱面使用 <a href="Bravura-OFL.txt">Bravura 字体</a>。</p>
 </dialog>

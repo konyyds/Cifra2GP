@@ -13,25 +13,26 @@ function createFeedback(){
  let issues='';
  const dialog=$('report'),input=$('remark'),category=$('problem');
  const status=$('reportStatus'),state=$('feedbackState');
- let active=false,selected=null,notes={},threads=[],request=0,storageOK=true;
+ let active=false,selected=null,notes={},threads=[],request=0;
  const key=()=>`cifra-feedback:${viewed.id}:${viewed.sha256}`;
  const revision=()=>viewed.sha256.slice(0,12);
  const slot=(i,n)=>`${i}/${n}`;
  const onBar=(i,n)=>threads.filter(t=>t.part===i&&t.bar===n);
  function readNotes(){
-   notes={};storageOK=true;
+   // Keep notes from earlier versions available for export or removal.
+   notes={};
    try{
      const saved=JSON.parse(localStorage.getItem(key())||'{}');
      for(const [k,v] of Object.entries(saved)){
        if(/^[0-2]\/[1-9]\d*$/.test(k)&&typeof v?.text==='string'&&typeof v.type==='string')notes[k]=v;
      }
-   }catch{storageOK=false}
+   }catch{notes={}}
  }
  function summary(){
    const count=Object.keys(notes).length;
    $('exportNotes').hidden=!count;
    $('exportNotes').textContent=`导出本曲笔记 (${count})`;
-   if(!issues)state.textContent=storageOK?'仅存本机，未公开':'本机存储不可用，请复制反馈';
+   if(!issues)state.textContent='可复制反馈到 B 站评论区';
  }
  function reset(){
    if(dialog.open)dialog.close();
@@ -129,11 +130,11 @@ function createFeedback(){
  function edit(){
    status.textContent='';$('copyText').hidden=true;
    const empty=!input.value.trim();
-   $('saveNote').disabled=$('copyNote').disabled=empty;
+   $('copyNote').disabled=empty;
    $('charCount').textContent=`${input.value.length}/500`;
    $('newIssue').hidden=!issues;
    $('newIssue').setAttribute('aria-disabled',String(empty));
-   if(empty)$('newIssue').removeAttribute('href');
+   if(empty||!issues)$('newIssue').removeAttribute('href');
    if(issues&&!empty){
      const {title,body}=report(part,selected,draft());
      $('newIssue').href=issues+'/new?'+new URLSearchParams({title,body});
@@ -146,28 +147,26 @@ function createFeedback(){
    const saved=notes[slot(part,n)];
    $('reportSong').textContent=`${viewed.title} · ${viewed.artist} · v${viewed.version}`;
    $('reportWhere').textContent=context(part,n);
-   $('visibility').textContent=issues?'前往 GitHub 后需登录并确认公开发布，请勿填写隐私信息。':'仅存本机。可复制反馈给制谱者。';
+   $('visibility').textContent=issues?'反馈会自动填入 GitHub。登录后点「Create issue」公开发布，请勿填写隐私信息。':'复制后请自行发送，请勿填写隐私信息。';
+   $('feedbackVideo').href='https://www.bilibili.com/video/'+viewed.id+'/';
    input.value=saved?.text||'';
    category.value=saved?.type||['音高或旋律','和弦或指法','音高或旋律'][part];
-   $('saveNote').textContent=saved?'更新本机笔记':'保存到本机';
-   $('saveNote').classList.toggle('primary',!issues);
+   $('copyNote').classList.toggle('primary',!issues);
    $('removeNote').hidden=!saved;
    showThreads();edit();dialog.showModal();input.focus();
  }
- function storeNote(remove){
-   const note=draft();
-   if(!remove&&!note.text)return;
+ function removeNote(){
    readNotes();
    const k=slot(part,selected);
-   if(remove)delete notes[k];else notes[k]=note;
+   if(!notes[k])return;
+   delete notes[k];
    try{
-     if(!storageOK)throw Error();
      localStorage.setItem(key(),JSON.stringify(notes));
    }catch{
-     readNotes();status.textContent='本机存储不可用，请复制反馈后自行保存。';return;
+     readNotes();status.textContent='无法移除旧笔记，请检查浏览器存储权限。';return;
    }
    dialog.close();summary();redraw();
-   notify(remove?'已移除本机笔记':'已保存到本机，未公开提交');
+   notify('已移除本机笔记');
  }
  function exportText(){
    return Object.keys(notes).map(k=>k.split('/').map(Number))
@@ -181,8 +180,10 @@ function createFeedback(){
    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  };
  $('copyNote').onclick=async()=>{
-   const text=report(part,selected,draft()).body;
-   try{await navigator.clipboard.writeText(text);status.textContent='已复制反馈和小节位置。'}
+   const note=draft();
+   if(!note.text)return;
+   const text=report(part,selected,note).body;
+   try{await navigator.clipboard.writeText(text);status.textContent='已复制反馈和小节位置，尚未发送。'}
    catch{
      const box=$('copyText');box.value=text;box.hidden=false;box.select();
      status.textContent='请手动复制下方内容。';
@@ -192,8 +193,7 @@ function createFeedback(){
  $('correct').onclick=()=>toggle(!active);
  $('finishFeedback').onclick=()=>toggle(false);
  $('refreshIssues').onclick=refresh;
- $('saveNote').onclick=()=>storeNote(false);
- $('removeNote').onclick=()=>storeNote(true);
+ $('removeNote').onclick=removeNote;
  $('closeReport').onclick=()=>dialog.close();
  function ready(path){
    $('correct').disabled=false;
