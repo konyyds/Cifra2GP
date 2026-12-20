@@ -1,6 +1,7 @@
 'use strict';
 const $=s=>document.getElementById(s), {songs,preview}=window.library, p=$('audio');
 const symbols={
+ left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',
  comment:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8 9h8m-8 4h5',
  mix:'M4 3v9m0 4v5M12 3v3m0 4v11M20 3v11m0 4v3M1 12h6v4H1zM9 6h6v4H9zM17 14h6v4h-6z',
  speaker:'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14',
@@ -69,19 +70,16 @@ function viewsLink(s,hero=false){
  const label=known?`B 站播放量 ${number} · ${s.viewsAt}（北京时间）`:'暂无播放量';
  return `<a class="views" href="https://www.bilibili.com/video/${s.id}/" target="_blank" rel="noopener noreferrer" title="${label} · 打开原视频" aria-label="${esc(s.title)} · ${label} · 打开原视频">${icon('video')}${hero?'B 站播放 ':''}${number}</a>`;
 }
-function songRow(s){
+function songRow(s,index){
  return `<div class="grid song" data-row-song="${s.id}">
- ${start(s)}
- <a class="item" href="#${s.id}" title="${esc(s.title)}">${thumb(s)}<div><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></div></a>
+ <span class="songNumber">${String(index+1).padStart(2,'0')}</span>
+ <a class="item" href="#${s.id}" data-open="${s.id}" title="播放并看谱 · ${esc(s.title)}">${thumb(s)}<div><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></div></a>
  <span class="artist">${esc(s.artist)}</span>
  ${viewsLink(s)}<span>${clock(s.end)}</span>
  <div class="actions">${heart(s)}<a href="#${s.id}" aria-label="看谱 ${esc(s.title)}" title="看谱">${icon('book')}</a></div></div>`;
 }
-function viewNote(){
- const dates=[...new Set(order.filter(s=>s.viewsAt).map(s=>s.viewsAt.slice(0,10)))].sort();
- $('viewsNote').textContent=dates.length?'B 站播放量采集于 '+dates[0]+(dates.length>1?' 至 '+dates[dates.length-1]:'')+'，点击数字查看原视频。':'';
-}
-const featured=songs.find(s=>s.approved)||songs[0];
+const pageSize=10;
+let page=1;
 let current=null, viewed=null, order=songs, playlist=songs, favorites=false, part=1, hit=-1, line=null, loop=null, frame=0;
 function filtered(){
  let q=$('query').value.trim().toLowerCase().split(/\s+/);
@@ -92,20 +90,77 @@ function filtered(){
  else if(by==='title'||by==='artist')list.sort((a,b)=>a[by].localeCompare(b[by]));
  return list;
 }
-function start(s,large=false){
- return `<button class="${large?'btn primary':'start'}" data-start="${s.id}" data-large="${large}" aria-label="播放 ${esc(s.title)}">${icon('play')}${large?'播放':''}</button>`;
+function start(s){
+ return `<button class="btn primary" data-start="${s.id}" aria-label="播放 ${esc(s.title)}">${icon('play')}播放</button>`;
 }
+function paginate(pages){
+ const pager=$('pager');
+ pager.hidden=pages<=1;
+ if(pager.hidden){pager.innerHTML='';return}
+ const button=(n,label,text,attr='')=>`<button data-page="${n}" aria-label="${label}" ${attr}>${text}</button>`;
+ const links=[button(page-1,'上一页',icon('left'),page===1?'disabled':'')];
+ let prev=0;
+ for(let n=1;n<=pages;n++){
+   if(pages>5&&n!==1&&n!==pages&&Math.abs(n-page)>1)continue;
+   if(n-prev>1)links.push('<span>…</span>');
+   links.push(button(n,'第 '+n+' 页',n,n===page?'aria-current="page"':''));
+   prev=n;
+ }
+ links.push(button(page+1,'下一页',icon('right'),page===pages?'disabled':''));
+ pager.innerHTML=links.join('');
+}
+$('pager').onclick=e=>{
+ const target=e.target.closest('[data-page]');
+ if(!target||target.disabled||page===Number(target.dataset.page))return;
+ page=Number(target.dataset.page);listSongs();
+ $('heading').scrollIntoView({block:'start'});
+ $('pager').querySelector('[aria-current="page"]')?.focus({preventScroll:true});
+};
 function listSongs(){
  order=filtered();
+ const pages=Math.ceil(order.length/pageSize);
+ page=Math.max(1,Math.min(page,pages));
+ const offset=(page-1)*pageSize;
  $('total').textContent=order.length+' 首';
- $('list').innerHTML=order.map(songRow).join('')||`<p class="empty">${favorites&&!likes.size?'点歌曲旁的爱心，即可收藏到这里。':'没有找到相符的曲谱。'} <button id="reset">${favorites&&!likes.size?'去选歌':'清空搜索'}</button></p>`;
- viewNote();
+ $('list').innerHTML=order.slice(offset,offset+pageSize).map((s,i)=>songRow(s,offset+i)).join('')||`<p class="empty">${favorites&&!likes.size?'点歌曲旁的爱心，即可收藏到这里。':'没有找到相符的曲谱。'} <button id="reset">${favorites&&!likes.size?'去选歌':'清空搜索'}</button></p>`;
+ paginate(pages);
  $('hero').hidden=favorites||!!$('query').value;
  sync();
 }
-function hero(s){
- $('hero').innerHTML=`<div class="heroContent"><div class="label">精选弹唱</div><h1>${esc(s.title)}</h1><div class="subtitle"><strong>${esc(s.artist)}</strong><i></i>${viewsLink(s,true)}</div><div class="cta">${start(s,true)}<a class="btn" href="#${s.id}">${icon('book')}查看曲谱</a></div></div><div class="art"><div class="disc"></div><div class="sleeve">${cover(s,true)}</div></div>`;
+// Draw three different songs. Only mount the front card and its cover.
+const deck=[],pool=[...songs];
+while(pool.length&&deck.length<3)deck.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+let card=0,drag=null;
+const hero=$('hero');
+function showCardControls(){
+ $('deckControls').hidden=deck.length<2;
+ $('cardDots').innerHTML=deck.map((s,i)=>`<button data-card="${i}" aria-current="${i===card}" aria-label="精选 ${i+1} · ${esc(s.title)}"></button>`).join('');
 }
+function turnCard(step){
+ const previous=deck[card];
+ card=(card+step+deck.length)%deck.length;
+ const s=deck[card],long=s.title.length>20?'long':s.title.length>13?'medium':'';
+ const exit=step&&previous!==s?`<div class="sleeve leaving" aria-hidden="true">${cover(previous)}</div>`:'';
+ $('heroCard').innerHTML=`<div class="heroContent ${long}"><h1>${esc(s.title)}</h1><div class="subtitle"><strong>${esc(s.artist)}</strong><i></i>${viewsLink(s,true)}</div><div class="cta">${start(s)}<a class="btn" href="#${s.id}">${icon('book')}查看曲谱</a></div></div><div class="art ${step<0?'reverse':''}"><div class="disc"></div><div class="sleeve">${cover(s,true)}</div>${exit}</div>`;
+ showCardControls();sync();
+}
+$('cardPrev').onclick=()=>turnCard(-1);
+$('cardNext').onclick=()=>turnCard(1);
+$('cardDots').onclick=e=>{
+ const dot=e.target.closest('[data-card]');
+ if(dot){turnCard(Number(dot.dataset.card)-card);$('cardDots').querySelector('[aria-current=true]')?.focus({preventScroll:true})}
+};
+hero.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0||e.target.closest('a,button'))return;
+ drag={x:e.clientX,y:e.clientY,id:e.pointerId};hero.setPointerCapture?.(e.pointerId);
+};
+hero.onpointercancel=()=>{drag=null};
+hero.onpointerup=e=>{
+ if(e.pointerId!==drag?.id)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ drag=null;
+ if(Math.abs(dx)>36&&Math.abs(dx)>Math.abs(dy)*1.3)turnCard(dx<0?1:-1);
+};
 const cache=new Map(), pending=new Map();
 window.putScore=data=>{
  const id=document.currentScript.dataset.song;
@@ -133,7 +188,7 @@ const getData=()=>viewed&&cache.get(viewed.id);
 function detail(s){
  const url=(a,t)=>a?`<a href="${esc(a)}" target="_blank" rel="noopener noreferrer">${t} ↗</a>`:'';
  $('detail').innerHTML=`${thumb(s)}<div><div class="details">${esc(s.artist)}　/　V${s.version}${preview?' · '+(s.approved?'已定稿':'试听稿'):''}</div><h1>${esc(s.title)}</h1><div class="details">${esc(s.key)} 调　·　${s.bpm} BPM　·　${s.capo?'变调夹 '+s.capo+' 品':'不夹变调夹'}　·　${s.bars} 小节</div></div>
- <div class="cta">${start(s,true)}<a class="btn" download="${esc(s.artist+' - '+s.title+' - V'+s.version+'.gp')}" href="${s.download}">${icon('download')}下载 GP</a>${heart(s)}${location.protocol==='file:'?'':`<button id="share" aria-label="复制曲谱链接" title="复制曲谱链接">${icon('share')}</button>`}</div>
+ <div class="cta">${start(s)}<a class="btn" download="${esc(s.artist+' - '+s.title+' - V'+s.version+'.gp')}" href="${s.download}">${icon('download')}下载 GP</a>${heart(s)}${location.protocol==='file:'?'':`<button id="share" aria-label="复制曲谱链接" title="复制曲谱链接">${icon('share')}</button>`}</div>
  <div class="links">${url('https://www.bilibili.com/video/'+s.id+'/','B 站演奏')}${url(s.cifra,'Cifra Club')}${url(s.youtube,'YouTube 教学')}<span id="position"></span></div>`;
 }
 let pass=0;
@@ -150,7 +205,11 @@ async function route(){
  $('loop').disabled=true;
  $('viewer').hidden=!s;$('browse').hidden=!!s;
  document.title=(s?s.title+' · '+s.artist:'吉他弹唱谱库')+' · Cifra2GP';
- if(!s)favorites=location.hash==='#favorites';
+ if(!s){
+   if(!$('heroCard').innerHTML)turnCard(0);
+   if(favorites!==(location.hash==='#favorites'))page=1;
+   favorites=location.hash==='#favorites';
+ }else{drag=null}
  $('favs').classList.toggle('active',favorites);
  $('home').classList.toggle('active',!favorites);
  if(!s){
@@ -243,7 +302,7 @@ function sync(){
  document.querySelectorAll('[data-start]').forEach(b=>{
    let s=find(b.dataset.start),on=current===s&&requested;
    const label=on?'暂停':'播放';
-   b.innerHTML=icon(on?'pause':'play')+(b.dataset.large==='true'?label:'');
+   b.innerHTML=icon(on?'pause':'play')+label;
    b.setAttribute('aria-label',label+' '+s.title);
  });
  document.querySelectorAll('[data-row-song]').forEach(r=>r.classList.toggle('current',r.dataset.rowSong===current?.id));
@@ -251,7 +310,7 @@ function sync(){
 }
 // Each score owns its mix for this visit. Muting never stops a stem's clock.
 const names=['人声旋律','节奏吉他','主奏吉他'];
-const channels=[p,$('rhythm'),$('lead')],mixes=new Map();
+const channels=[p,$('rhythm'),$('lead')],mixes=new Map(),solos=new Map();
 // Phone browsers may only permit one active media element. Keep the same
 // native player for streaming, custom mixes, speed changes and score sync.
 const device=window.navigator||{};
@@ -259,7 +318,8 @@ const single=location.protocol!=='file:'&&(device.maxTouchPoints>0||
  /Android|Mobile|iPhone|iPad|HarmonyOS/i.test(device.userAgent||'')||
  window.matchMedia?.('(pointer: coarse)')?.matches);
 let stems=[],mix=[],requested=false,waiting=false,playAttempt=0,watchdog;
-let pendingSeek=null,mixTimer,mixRequest=0,decoding=null,mixURL='',mixAbort;
+let pendingSeek=null,mixTimer,mixRequest=0,mixURL='',retryLevels=null;
+const trackCache=new Map();
 function playStatus(message='',backup=false){
  $('playMessage').textContent=message;
  $('playState').hidden=!message;
@@ -280,25 +340,48 @@ function playing(){
 function mixStatus(text=''){
  $('mixState').textContent=text;$('mixState').hidden=!text;
 }
-function cancelMix(){
- clearTimeout(mixTimer);mixRequest++;mixAbort?.abort();decoding=null;
- if(mixURL)URL.revokeObjectURL(mixURL);
- mixURL='';mixStatus();
+function stopDownloads(keep=[]){
+ for(const [i,entry] of trackCache){
+   if(!entry.ready&&!keep.includes(i)){entry.controller.abort();trackCache.delete(i)}
+ }
 }
-async function decodeTracks(song){
- const Decoder=window.OfflineAudioContext||window.webkitOfflineAudioContext;
- const decoder=new Decoder(1,1,24000);
- const controller=new AbortController();
- mixAbort=controller;
- const limit=setTimeout(()=>controller.abort(),45000);
- try{
-   return await Promise.all(Array.from({length:song.tracks},async(_,i)=>{
-     const r=await fetch(song.base+'.'+i+'.mp3',{signal:controller.signal});
-     if(!r.ok)throw Error('track');
-     const audio=await decoder.decodeAudioData(await r.arrayBuffer());
-     return audio.getChannelData(0);
-   }));
- }finally{clearTimeout(limit)}
+function cancelMix(){
+ clearTimeout(mixTimer);mixRequest++;stopDownloads();trackCache.clear();
+ if(mixURL.startsWith('blob:'))URL.revokeObjectURL(mixURL);
+ mixURL='';mixStatus();retryLevels=null;$('mixRetry').hidden=true;
+}
+function trackData(song,i){
+ if(trackCache.has(i))return trackCache.get(i).promise;
+ const controller=new AbortController(),entry={controller,ready:false};
+ const read=async()=>{
+   const Decoder=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+   if(!Decoder)throw Error('decoder');
+   const r=await fetch(song.base+'.'+i+'.mp3',{signal:controller.signal});
+   if(!r.ok)throw Error('track');
+   const data=await r.arrayBuffer();
+   if(controller.signal.aborted)throw Error('cancelled');
+   const decoder=new Decoder(1,1,24000);
+   // Some Android WebViews only support the callback overload.
+   const audio=await new Promise((resolve,reject)=>{
+     const result=decoder.decodeAudioData(data,resolve,reject);
+     result?.then(resolve,reject);
+   });
+   const samples=audio.getChannelData(0);
+   if(!samples.length)throw Error('empty track');
+   return samples;
+ };
+ let timer;
+ const deadline=new Promise((_,reject)=>{
+   timer=setTimeout(()=>{controller.abort();reject(Error('timeout'))},60000);
+ });
+ entry.promise=Promise.race([read(),deadline]).then(data=>{
+   entry.ready=true;return data;
+ }).catch(err=>{
+   if(trackCache.get(i)===entry)trackCache.delete(i);
+   throw err;
+ }).finally(()=>clearTimeout(timer));
+ trackCache.set(i,entry);
+ return entry.promise;
 }
 // Build a mono 16-bit PCM file only after a mix adjustment. Native playback
 // keeps pitch correction, seeking and looping working at every speed.
@@ -312,48 +395,84 @@ function wavMix(tracks,levels){
  for(const [k,v] of [[20,1],[22,1],[32,2],[34,16]])view.setUint16(k,v,true);
  const [a,b,c]=tracks,[x,y,z]=levels;
  for(let j=0;j<frames;j++){
-   const sample=a[j]*x+b[j]*y+(c?c[j]*z:0);
+   const sample=a[j]*x+(b?b[j]*y:0)+(c?c[j]*z:0);
    view.setInt16(44+j*2,Math.max(-32768,Math.min(32767,sample*32767)),true);
  }
  return new Blob([bytes],{type:'audio/wav'});
 }
 function replaceMix(url){
  const old=mixURL,resume=requested,t=pendingSeek??p.currentTime;
- if(!old&&!url)return;
+ if(old===url)return;
  pause();mixURL=url;
  p.src=url||current.base+'.mix.mp3';
- if(old)URL.revokeObjectURL(old);
+ if(old.startsWith('blob:'))URL.revokeObjectURL(old);
  setSpeed();seekAll(t);
  if(resume)play();
 }
+// Native MP3 streams can start at the current position without downloading
+// entire tracks. The empty URL selects the default ensemble.
+function streamFor(song,active){
+ if(active.length===song.tracks)return '';
+ if(active.length===1)return song.base+'.'+active[0]+'.mp3';
+ if(song.pairMix&&active.length===2)return song.base+'.omit'+(3-active[0]-active[1])+'.mp3';
+ return null;
+}
+function failMix(){
+ const previous=mix.map(m=>({...m}));
+ const solo=solos.get(current.id);
+ $('mixReset').onclick();
+ retryLevels={previous,solo};$('mixRetry').hidden=false;
+ mixStatus('分轨加载失败，已恢复合奏。可以重试或单独听一轨。');
+ notify('分轨加载失败，已恢复合奏。');
+}
+$('mixRetry').onclick=()=>{
+ if(!retryLevels)return;
+ if(retryLevels.solo)solos.set(current.id,retryLevels.solo);
+ retryLevels.previous.forEach((level,i)=>Object.assign(mix[i],level));applyMix();
+};
 function scheduleMix(){
  const id=++mixRequest;
  clearTimeout(mixTimer);
+ retryLevels=null;$('mixRetry').hidden=true;
  const levels=mix.map(m=>m.muted?0:m.level/100);
- p.muted=levels.every(x=>x===0);
- if(p.muted||levels.every(x=>x===1)){
-   mixStatus();replaceMix('');return;
+ const active=levels.map((_,i)=>i).filter(i=>levels[i]>0);
+ p.muted=!active.length;
+ if(p.muted){stopDownloads();mixStatus();return}
+ const level=levels[active[0]],url=streamFor(current,active);
+ if(url!==null&&active.every(i=>levels[i]===level)){
+   p.volume=level;
+   if(level===1||Math.abs(p.volume-level)<.001){
+     stopDownloads();mixStatus();replaceMix(url);return;
+   }
  }
- mixStatus('正在准备分轨，合奏会继续播放…');
+ stopDownloads(active);
+ const song=current;
+ mixStatus('正在准备自定义混音，当前音频会继续播放…');
  mixTimer=setTimeout(async()=>{
    try{
-     if(!decoding)decoding=decodeTracks(current);
-     const data=await decoding;
+     let done=0;
+     const data=await Promise.all(active.map(async i=>{
+       const samples=await trackData(song,i);
+       if(id===mixRequest)mixStatus('正在混音 · 已准备 '+(++done)+' / '+active.length+' 轨');
+       return samples;
+     }));
      if(id!==mixRequest)return;
-     replaceMix(URL.createObjectURL(wavMix(data,levels)));
+     p.volume=1;
+     replaceMix(URL.createObjectURL(wavMix(data,active.map(i=>levels[i]))));
      mixStatus();
    }catch{
      if(id!==mixRequest)return;
-     decoding=null;mixAbort?.abort();
-     $('mixReset').onclick();
-     mixStatus('分轨载入失败，已恢复合奏。');
-     notify('分轨载入失败，已恢复合奏。');
+     failMix();
    }
  },180);
 }
 function applyMix(){
  mix.forEach(({level,muted},i)=>{
    const shown=muted?0:level;
+   const selected=solos.get(current.id)?.index===i;
+   $('solo'+i).textContent=selected?'还原':'单听';
+   $('solo'+i).setAttribute('aria-pressed',String(selected));
+   $('solo'+i).setAttribute('aria-label',selected?'还原之前的混音':'单听'+names[i]);
    if(!single){stems[i].volume=shown/100;stems[i].muted=muted}
    const button=$('mute'+i),input=$('level'+i);
    button.innerHTML=icon(muted?'muted':'speaker');
@@ -367,14 +486,28 @@ function applyMix(){
  if(single)scheduleMix();
 }
 channels.forEach((audio,i)=>{
+ $('solo'+i).onclick=()=>{
+   const active=solos.get(current.id);
+   if(active?.index===i){
+     active.before.forEach((m,j)=>Object.assign(mix[j],m));
+     solos.delete(current.id);
+   }else{
+     const before=active?.before||mix.map(m=>({...m}));
+     solos.set(current.id,{index:i,before});
+     mix.forEach((m,j)=>{m.muted=j!==i});
+   }
+   applyMix();
+ };
  $('level'+i).oninput=e=>{
    const value=Number(e.target.value);
+   if(solos.get(current.id)?.index!==i||!value)solos.delete(current.id);
    if(value>0)mix[i].level=value;
    mix[i].muted=value===0;applyMix();
  };
- $('mute'+i).onclick=()=>{mix[i].muted=!mix[i].muted;applyMix()};
+ $('mute'+i).onclick=()=>{solos.delete(current.id);mix[i].muted=!mix[i].muted;applyMix()};
 });
 $('mixReset').onclick=()=>{
+ solos.delete(current.id);
  mix.forEach(m=>{m.level=100;m.muted=false});applyMix();
 };
 function renderQueue(){
@@ -467,7 +600,10 @@ for(const a of channels){
  a.onwaiting=()=>{if(stems.includes(a))stall()};
  a.oncanplay=resume;
  a.onplaying=()=>{if(a===p&&requested)playing();align()};
- a.onerror=()=>{if(stems.includes(a)&&a.error)playbackError()};
+ a.onerror=()=>{
+   if(!stems.includes(a)||!a.error)return;
+   if(single&&mixURL)failMix();else playbackError();
+ };
 }
 function load(s,queue=order.includes(s)?order:songs){
  pause();cancelMix();pendingSeek=null;resetLoop();
@@ -561,6 +697,13 @@ $('paper').onclick=e=>{
  practice(getData().time[r.first+k]);
 };
 document.addEventListener('click',async e=>{
+ const songLink=e.target.closest('[data-open]');
+ if(songLink?.dataset.open&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){
+   const song=find(songLink.dataset.open);
+   if(current!==song)load(song);
+   if(!requested)play();
+   return;
+ }
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.start)toggle(find(b.dataset.start));
  if(b.dataset.part!==undefined){part=Number(b.dataset.part);paint()}
@@ -575,8 +718,8 @@ document.addEventListener('click',async e=>{
  if(b.id==='reset'){$('query').value='';if(favorites&&!likes.size)location.hash='library';listSongs()}
 });
 $('about').onclick=()=>$('help').showModal();
-$('home').onclick=$('favs').onclick=()=>{$('query').value='';if(!viewed)listSongs()};
-$('sort').onchange=listSongs;$('query').oninput=listSongs;
+$('home').onclick=$('favs').onclick=()=>{page=1;$('query').value='';if(!viewed)listSongs()};
+$('sort').onchange=$('query').oninput=()=>{page=1;listSongs()};
 document.addEventListener('keydown',e=>{
  if($('report').open)return;
  if(e.key==='Escape'&&!$('queuePanel').hidden){$('queueClose').onclick();return}
@@ -589,4 +732,4 @@ window.addEventListener('hashchange',route);
 document.querySelectorAll('[data-i]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.i)));
 $('context').textContent=preview?'本地预览 · 包含待确认曲谱':'Guitar Pro 弹唱谱';
 const feedback=createFeedback();
-hero(featured);route();
+route();
