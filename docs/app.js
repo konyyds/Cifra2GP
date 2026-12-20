@@ -7,7 +7,7 @@ const symbols={
  speaker:'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14',
  muted:'M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6',
  video:'M4 6h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2M7 2l4 4m6-4-4 4m-5 6v3m8-3v3',
- play:'M6 4L20 12 6 20Z',pause:'M5 4h5v16H5zM14 4h5v16h-5z',next:'M4 5l11 7-11 7ZM17 5h2v14h-2z',prev:'M20 5L9 12l11 7ZM5 5h2v14H5z',
+ play:'M6 4L20 12 6 20Z',pause:'M5 4h5v16H5zM14 4h5v16h-5z',
  music:'M9 17V5l12-2v12M9 9l12-2M9 18a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0M21 16a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0',
  book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
  heart:'M12 21 3.5 12.4C-2 5 7 0 12 6.3 17 0 26 5 20.5 12.4Z',
@@ -20,7 +20,7 @@ const symbols={
  queue:'M3 5h17M3 11h9M3 17h6M15 14l6 4-6 4z'
 };
 function icon(k,solid=false){
- const fill=solid||['play','pause','next','prev'].includes(k);
+ const fill=solid||['play','pause'].includes(k);
  return `<svg aria-hidden="true" viewBox="0 0 24 24" class="ico"><path d="${symbols[k]}" stroke="currentColor" stroke-width="${fill?1:1.8}" stroke-linecap="round" stroke-linejoin="round" fill="${fill?'currentColor':'none'}"/></svg>`;
 }
 const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -31,13 +31,16 @@ const ids=['BV1hM4y1N78a','BV1M34y1R7Eh','BV1NV411m7ma','BV1yA411Y7aK','BV1t64y1
 function cover(s,big=false){
  if(s.cover){
    const name=esc(s.artist+' · '+s.album+' ('+s.year+')');
-   return `<img class="cover" src="${esc(s.cover)}" alt="${name} 专辑封面" title="${name}" data-cover="${s.id}" width="400" height="400" decoding="async" loading="${big?'eager':'lazy'}">`;
+   const src=(big?s.coverLarge:s.coverThumb)||s.cover,size=big?400:120;
+   return `<img class="cover" src="${esc(src)}" alt="${name} 专辑封面" title="${name}" data-cover="${s.id}" width="${size}" height="${size}" decoding="async" loading="${big?'eager':'lazy'}">`;
  }
  return illustration(s,big);
 }
 document.addEventListener('error',e=>{
  const img=e.target,s=find(img.dataset?.cover);
- if(s)img.outerHTML=illustration(s,img.parentElement.classList.contains('sleeve'));
+ if(!s)return;
+ if(s.cover&&img.getAttribute('src')!==s.cover){img.src=s.cover;return}
+ img.outerHTML=illustration(s,img.parentElement.classList.contains('sleeve'));
 },true);
 function illustration(s,big=false){
  let n=ids.indexOf(s.id);if(n<0)n=s.id.charCodeAt(5)%8;
@@ -63,7 +66,7 @@ function notify(t){clearTimeout(toastId);$('notice').textContent=t;$('notice').h
 let likes=new Set();
 try{likes=new Set(JSON.parse(localStorage.getItem('cifra-likes')||'[]'))}catch{}
 function heart(s){return `<button data-like="${s.id}" aria-label="${likes.has(s.id)?'取消收藏':'收藏'} ${esc(s.title)}" aria-pressed="${likes.has(s.id)}" class="${likes.has(s.id)?'liked':''}">${icon('heart',likes.has(s.id))}</button>`}
-const thumb=s=>`<div class="thumb">${cover(s)}</div>`;
+const thumb=(s,big=false)=>`<div class="thumb">${cover(s,big)}</div>`;
 const item=s=>`${thumb(s)}<div><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></div>`;
 function viewsLink(s,hero=false){
  const known=Number.isSafeInteger(s.views),number=known?s.views.toLocaleString('en-US'):'—';
@@ -73,7 +76,7 @@ function viewsLink(s,hero=false){
 function songRow(s,index){
  return `<div class="grid song" data-row-song="${s.id}">
  <span class="songNumber">${String(index+1).padStart(2,'0')}</span>
- <a class="item" href="#${s.id}" data-open="${s.id}" title="播放并看谱 · ${esc(s.title)}">${thumb(s)}<div><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></div></a>
+ <a class="item" href="#${s.id}" title="查看曲谱 · ${esc(s.title)}">${thumb(s)}<div><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></div></a>
  <span class="artist">${esc(s.artist)}</span>
  ${viewsLink(s)}<span>${clock(s.end)}</span>
  <div class="actions">${heart(s)}<a href="#${s.id}" aria-label="看谱 ${esc(s.title)}" title="看谱">${icon('book')}</a></div></div>`;
@@ -140,7 +143,7 @@ function turnCard(step){
  const previous=deck[card];
  card=(card+step+deck.length)%deck.length;
  const s=deck[card],long=s.title.length>20?'long':s.title.length>13?'medium':'';
- const exit=step&&previous!==s?`<div class="sleeve leaving" aria-hidden="true">${cover(previous)}</div>`:'';
+ const exit=step&&previous!==s?`<div class="sleeve leaving" aria-hidden="true">${cover(previous,true)}</div>`:'';
  $('heroCard').innerHTML=`<div class="heroContent ${long}"><h1>${esc(s.title)}</h1><div class="subtitle"><strong>${esc(s.artist)}</strong><i></i>${viewsLink(s,true)}</div><div class="cta">${start(s)}<a class="btn" href="#${s.id}">${icon('book')}查看曲谱</a></div></div><div class="art ${step<0?'reverse':''}"><div class="disc"></div><div class="sleeve">${cover(s,true)}</div>${exit}</div>`;
  showCardControls();sync();
 }
@@ -187,7 +190,7 @@ function fetchScore(s){
 const getData=()=>viewed&&cache.get(viewed.id);
 function detail(s){
  const url=(a,t)=>a?`<a href="${esc(a)}" target="_blank" rel="noopener noreferrer">${t} ↗</a>`:'';
- $('detail').innerHTML=`${thumb(s)}<div><div class="details">${esc(s.artist)}　/　V${s.version}${preview?' · '+(s.approved?'已定稿':'试听稿'):''}</div><h1>${esc(s.title)}</h1><div class="details">${esc(s.key)} 调　·　${s.bpm} BPM　·　${s.capo?'变调夹 '+s.capo+' 品':'不夹变调夹'}　·　${s.bars} 小节</div></div>
+ $('detail').innerHTML=`${thumb(s,true)}<div><div class="details">${esc(s.artist)}　/　V${s.version}${preview?' · '+(s.approved?'已定稿':'试听稿'):''}</div><h1>${esc(s.title)}</h1><div class="details">${esc(s.key)} 调　·　${s.bpm} BPM　·　${s.capo?'变调夹 '+s.capo+' 品':'不夹变调夹'}　·　${s.bars} 小节</div></div>
  <div class="cta">${start(s)}<a class="btn" download="${esc(s.artist+' - '+s.title+' - V'+s.version+'.gp')}" href="${s.download}">${icon('download')}下载 GP</a>${heart(s)}${location.protocol==='file:'?'':`<button id="share" aria-label="复制曲谱链接" title="复制曲谱链接">${icon('share')}</button>`}</div>
  <div class="links">${url('https://www.bilibili.com/video/'+s.id+'/','B 站演奏')}${url(s.cifra,'Cifra Club')}${url(s.youtube,'YouTube 教学')}<span id="position"></span></div>`;
 }
@@ -202,6 +205,8 @@ async function route(){
  const [id,...path]=location.hash.slice(1).split('/'),s=find(id);
  const hash=location.hash;
  viewed=s||null;hit=-1;line=null;part=1;resetLoop();
+ // Keep the dock on the open score. A direct entry doesn't need an audio source.
+ if(s&&current&&s!==current)load(s);
  $('loop').disabled=true;
  $('viewer').hidden=!s;$('browse').hidden=!!s;
  document.title=(s?s.title+' · '+s.artist:'吉他弹唱谱库')+' · Cifra2GP';
@@ -249,17 +254,17 @@ function markLoop(data,k){
  $('loopPass').textContent='第 1 遍';pass=1;
  $('loopInfo').hidden=false;
 }
-function seekTo(t,autoplay=false){
+function seekTo(t){
  if(loop&&(t<loop[0]||t>=loop[1])){
    const data=getData();
    if(data&&current===viewed)markLoop(data,section(data,t));
    else resetLoop();
  }
- seekAll(t);hit=-1;draw();if(autoplay)play();
+ seekAll(t);hit=-1;draw();
 }
 function practice(t){
  if(current!==viewed)load(viewed);
- seekTo(t,true);
+ seekTo(t);
 }
 function locate(t,data){
  if(!data?.sections.length||!$('paper').querySelector('.line[data-row]'))return;
@@ -535,8 +540,11 @@ $('queueList').onclick=e=>{
  if(!song)return;
  $('queueClose').onclick();
  if(viewed&&viewed!==song)location.hash=song.id;
- if(song!==current)load(song,playlist);
- if(!requested)play();
+ if(song!==current){
+   const resume=requested;
+   load(song,playlist);
+   if(resume)play();
+ }
 };
 function showMixer(open){
  if(open)showQueue(false);
@@ -597,6 +605,7 @@ function playbackError(err){
  playStatus(err?.name==='NotAllowedError'?'浏览器阻止了播放，请再点一次播放。':'音频加载失败，请重试。',true);
 }
 for(const a of channels){
+ a.onplay=()=>{if(!requested||!stems.includes(a))a.pause()};
  a.onwaiting=()=>{if(stems.includes(a))stall()};
  a.oncanplay=resume;
  a.onplaying=()=>{if(a===p&&requested)playing();align()};
@@ -644,10 +653,10 @@ function play(){
  sync();
 }
 function toggle(s){if(current!==s)load(s);if(!requested){hit=-1;play()}else pause()}
-function step(d){
+function step(d,resume=requested){
  const next=playlist[(playlist.indexOf(current)+d+playlist.length)%playlist.length];
  if(viewed&&viewed===current&&viewed!==next)location.hash=next.id;
- load(next,playlist);play();
+ load(next,playlist);if(resume)play();
 }
 function checkLoop(){
  if(loop&&!p.paused&&!p.seeking&&pendingSeek===null&&p.currentTime>=loop[1])beginPass();
@@ -656,18 +665,20 @@ function tick(){
  checkLoop();
  draw();if(!p.paused)frame=requestAnimationFrame(tick);
 }
-p.onplay=()=>{sync();line?.querySelector('.shade')?.remove();line?.querySelector('.cursor')?.remove();line=null;cancelAnimationFrame(frame);tick()};
+p.onplay=()=>{
+ if(!requested){p.pause();return}
+ sync();line?.querySelector('.shade')?.remove();line?.querySelector('.cursor')?.remove();line=null;cancelAnimationFrame(frame);tick();
+};
 p.onpause=()=>{
  if(!p.paused)return;
  if(requested&&!waiting&&!p.ended)pause();
  cancelAnimationFrame(frame);sync();draw();
 };
 p.ontimeupdate=()=>{checkLoop();align();if(p.paused)draw()};
-p.onended=()=>{if(!requested||!p.ended)return;pause();if(loop){beginPass();play()}else if($('continuous').getAttribute('aria-pressed')==='true')step(1);else sync()};
+p.onended=()=>{if(!requested||!p.ended)return;pause();if(loop){beginPass();play()}else if($('continuous').getAttribute('aria-pressed')==='true')step(1,true);else sync()};
 p.onseeked=draw;
 $('directAudio').onclick=pause;
 $('toggle').onclick=()=>toggle(current);
-$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('speed').onchange=setSpeed;
 $('seek').oninput=e=>seekTo(Number(e.target.value));
 function flip(id){let b=$(id),v=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(v));return v}
@@ -677,7 +688,7 @@ $('loop').onclick=()=>{
  if(loop){resetLoop();return}
  const data=getData();if(!data)return;
  if(current!==viewed)load(viewed);
- markLoop(data,section(data,pendingSeek??p.currentTime));seekTo(loop[0],true);
+ markLoop(data,section(data,pendingSeek??p.currentTime));seekTo(loop[0]);
 };
 $('jump').onchange=e=>{
  const data=getData(),x=Number(e.target.value);
@@ -697,13 +708,7 @@ $('paper').onclick=e=>{
  practice(getData().time[r.first+k]);
 };
 document.addEventListener('click',async e=>{
- const songLink=e.target.closest('[data-open]');
- if(songLink?.dataset.open&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){
-   const song=find(songLink.dataset.open);
-   if(current!==song)load(song);
-   if(!requested)play();
-   return;
- }
+ if(requested&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&e.target.closest('#browse a[href^="#BV"]'))pause();
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.start)toggle(find(b.dataset.start));
  if(b.dataset.part!==undefined){part=Number(b.dataset.part);paint()}
@@ -729,6 +734,8 @@ document.addEventListener('keydown',e=>{
  if(e.key==='/'&&!viewed){e.preventDefault();$('query').focus()}
 });
 window.addEventListener('hashchange',route);
+window.addEventListener('pagehide',pause);
+window.addEventListener('pageshow',e=>{if(e.persisted)pause()});
 document.querySelectorAll('[data-i]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.i)));
 $('context').textContent=preview?'本地预览 · 包含待确认曲谱':'Guitar Pro 弹唱谱';
 const feedback=createFeedback();

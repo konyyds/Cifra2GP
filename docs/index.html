@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#133f3e">
 <title>Cifra2GP · 吉他弹唱谱库</title>
-<link rel="stylesheet" href="style.css?v=deck3">
-<script defer src="catalog.js"></script>
+<link rel="stylesheet" href="style.css?v=covers1">
+<script defer src="catalog.js?v=covers1"></script>
 <script defer src="feedback.js?v=feedback2"></script>
-<script defer src="app.js?v=deck3"></script>
+<script defer src="app.js?v=manual2"></script>
 </head>
 <body>
 <header><div class="shell nav">
@@ -58,7 +58,7 @@
 </main>
 <aside id="dock" aria-label="播放器" hidden><div class="shell controls">
 <a id="playing"></a>
-<div class="transport"><button id="prev" aria-label="上一首" data-i="prev"></button><button id="toggle" aria-label="播放"></button><button id="next" aria-label="下一首" data-i="next"></button></div>
+<div class="transport"><button id="toggle" aria-label="播放"></button></div>
 <div class="seek"><time id="elapsed">0:00</time><input type="range" id="seek" aria-label="播放进度" min="0" max="1" step=".01" value="0"><time id="duration">0:00</time></div>
 <div class="actions"><button id="mixButton" aria-label="混音" title="各音轨音量与静音" aria-expanded="false" aria-controls="mixer" data-i="mix"><span>混音</span></button><select id="speed" aria-label="练习速度"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value=".9">0.9×</option><option selected value="1">1.0×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select><button id="queueButton" aria-label="播放列表" title="播放列表" aria-expanded="false" aria-controls="queuePanel" data-i="queue"></button></div>
 </div>
@@ -90,9 +90,9 @@
 </section>
 <div id="playState" role="status" hidden><span id="playMessage"></span><a id="directAudio" target="_blank" rel="noopener" hidden>直接听合奏 ↗</a></div>
 </aside>
-<audio id="audio" preload="auto" playsinline webkit-playsinline></audio>
-<audio id="rhythm" preload="auto"></audio>
-<audio id="lead" preload="auto"></audio>
+<audio id="audio" preload="none" playsinline webkit-playsinline></audio>
+<audio id="rhythm" preload="none"></audio>
+<audio id="lead" preload="none"></audio>
 <div role="status" id="notice" hidden></div>
 <dialog id="report" aria-labelledby="reportTitle">
 <button id="closeReport" data-i="close" aria-label="关闭纠错"></button>
@@ -116,8 +116,8 @@
 <p>这里的 Guitar Pro 曲谱根据 Cifra Club 的教学视频和配套吉他谱整理而成。你可以对照原视频练习，也可以把人声旋律调低，跟着吉他伴奏自己唱。</p>
 <p>曲谱制作、网站设计与开发、项目发布均由 <strong>ChatGPT 6.3 Astra</strong> 完成。</p>
 <h3>怎样跟谱练习？</h3>
-<p>左右滑动切换精选弹唱。每页显示 10 首，播放列表可以跨页切歌。点歌名打开曲谱并播放，点小节从该处开始练。切换谱面不会改变混音。点「混音」可调节各轨音量，点喇叭可静音或恢复。点「单听」只听一轨，再点「还原」回到之前的混音。</p>
-<p>想反复练副歌？选中副歌，点「循环本段」即可从段首反复播放。换乐段、点谱或拖动进度条时，循环范围会跟着变。点「关闭循环」恢复顺序播放。</p>
+<p>左右滑动切换精选弹唱。每页显示 10 首，播放列表可以跨页切歌。点歌名打开曲谱，点小节选好起点，再点「播放」。切换谱面不会改变混音。点「混音」可调节各轨音量，点喇叭可静音或恢复。点「单听」只听一轨，再点「还原」回到之前的混音。</p>
+<p>想反复练副歌？选中副歌，点「循环本段」。暂停时需再点「播放」。换乐段、点谱或拖动进度条时，循环范围会跟着变。点「关闭循环」恢复顺序播放。</p>
 <h3>怎样切歌和搜索？</h3>
 <p>点播放器最右侧的按钮打开播放列表，点歌名切歌。列表顶部可开关连续播放。按空格键播放或暂停，按 / 搜索。收藏仅保存在当前浏览器中。</p>
 <h3>发现谱子有误？</h3>
