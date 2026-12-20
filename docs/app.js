@@ -165,6 +165,16 @@ hero.onpointerup=e=>{
  if(Math.abs(dx)>36&&Math.abs(dx)>Math.abs(dy)*1.3)turnCard(dx<0?1:-1);
 };
 const cache=new Map(), pending=new Map();
+let opening=null,routeId=0;
+window.putOpening=data=>{
+ const script=document.currentScript;
+ if(script.routeId!==routeId||cache.has(viewed?.id)||script.dataset.song!==viewed?.id)return;
+ opening=data;
+ $('paper').innerHTML=scoreRows(data.parts[1]);
+ $('paper').scrollLeft=0;
+ $('scoreStatus').textContent='正在载入其余小节…';
+ draw();
+};
 window.putScore=data=>{
  const id=document.currentScript.dataset.song;
  cache.set(id,data);
@@ -174,9 +184,17 @@ window.putScore=data=>{
    if(old!==viewed?.id&&old!==id)cache.delete(old);
  }
 };
-function fetchScore(s){
+function fetchScore(s,showOpening){
  if(cache.has(s.id))return Promise.resolve(cache.get(s.id));
  if(pending.has(s.id))return pending.get(s.id);
+ if(showOpening&&s.opening){
+   // Independent requests: a missing or slow opening never delays the complete score.
+   const first=document.createElement('script');
+   first.src=s.opening;first.dataset.song=s.id;first.routeId=routeId;
+   first.fetchPriority='high';
+   first.onload=first.onerror=()=>first.remove();
+   document.head.appendChild(first);
+ }
  const promise=new Promise((resolve,reject)=>{
    let script=document.createElement('script');
    script.src=s.base+'.js';script.dataset.song=s.id;
@@ -187,7 +205,7 @@ function fetchScore(s){
  pending.set(s.id,promise);
  return promise;
 }
-const getData=()=>viewed&&cache.get(viewed.id);
+const getData=()=>viewed&&(cache.get(viewed.id)||opening);
 function detail(s){
  const url=(a,t)=>a?`<a href="${esc(a)}" target="_blank" rel="noopener noreferrer">${t} ↗</a>`:'';
  $('detail').innerHTML=`${thumb(s,true)}<div><div class="details">${esc(s.artist)}　/　V${s.version}${preview?' · '+(s.approved?'已定稿':'试听稿'):''}</div><h1>${esc(s.title)}</h1><div class="details">${esc(s.key)} 调　·　${s.bpm} BPM　·　${s.capo?'变调夹 '+s.capo+' 品':'不夹变调夹'}　·　${s.bars} 小节</div></div>
@@ -201,6 +219,8 @@ function resetLoop(){
  $('loopLabel').textContent='循环本段';$('loopInfo').hidden=true;
 }
 async function route(){
+ const request=++routeId;
+ opening=null;$('scoreStatus').textContent='';
  feedback.reset();
  const [id,...path]=location.hash.slice(1).split('/'),s=find(id);
  const hash=location.hash;
@@ -221,20 +241,33 @@ async function route(){
    $('heading').textContent=favorites?'我的收藏':'吉他弹唱谱';listSongs();window.scrollTo(0,0);return;
  }
  $('back').href=favorites?'#favorites':'#library';
+ document.fonts?.load('36px CifraSymbols').catch(()=>{});
  $('paper').innerHTML='<p class="empty">正在载入曲谱…</p>';$('tabs').replaceChildren();$('jump').replaceChildren();
  detail(s);sync();window.scrollTo(0,0);
  try{
-   const data=await fetchScore(s);if(viewed!==s||location.hash!==hash)return;
+   const data=await fetchScore(s,!path.length);if(routeId!==request||location.hash!==hash)return;
    if(!data.sections.length||data.sections[0][0]!==0)data.sections.unshift([0,'开头']);
    data.sections.forEach(([i,t])=>$('jump').add(new Option(`${i+1} · ${t}`,i)));
-   paint();feedback.ready(path);$('loop').disabled=false;
- }catch{if(viewed===s)$('paper').innerHTML='<p class="empty">未能加载曲谱，请刷新，或下载 GP 文件。</p>'}
+   const shown=opening?.parts[1].length||0;
+   opening=null;$('scoreStatus').textContent='';
+   paint(shown);feedback.ready(path);$('loop').disabled=false;
+ }catch{
+   if(routeId!==request)return;
+   ++routeId;
+   if(opening)$('scoreStatus').textContent='其余小节载入失败，请刷新重试，或下载 GP 文件。';
+   else $('paper').innerHTML='<p class="empty">未能加载曲谱，请刷新，或下载 GP 文件。</p>';
+ }
 }
-function paint(){
+function scoreRows(rows,start=0){
+ return rows.slice(start).map((r,i)=>`<div class="line" ${r.first>=0?'data-row="'+(i+start)+'"':''}>${r.svg}${feedback.markers(r)}</div>`).join('');
+}
+function paint(shown=0){
  let data=getData();if(!data)return;
  $('tabs').innerHTML=[1,0,2].slice(0,viewed.tracks).map(i=>`<button data-part="${i}" aria-pressed="${part===i}">${names[i]}</button>`).join('');
- $('paper').innerHTML=data.parts[part].map((r,i)=>`<div class="line" ${r.first>=0?'data-row="'+i+'"':''}>${r.svg}${feedback.markers(r)}</div>`).join('');
- $('paper').scrollLeft=0;line=null;hit=-1;draw();
+ const html=scoreRows(data.parts[part],shown);
+ if(shown)$('paper').insertAdjacentHTML('beforeend',html);
+ else{$('paper').innerHTML=html;$('paper').scrollLeft=0;line=null;hit=-1}
+ draw();
 }
 const last=(a,fn)=>{for(let i=a.length-1;i>=0;i--)if(fn(a[i]))return i;return 0};
 // Media currentTime can round a seek to just before a section boundary.
