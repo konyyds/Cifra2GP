@@ -84,8 +84,8 @@ function createFeedback(){
    }).join('');
  }
  function parseThread(item){
-   const found=/^\[纠错 (BV\w{10}) v(\d+) ([0-9a-f]{12}) T([1-3]) M(\d+)\]/.exec(item.title);
-   if(!found||found[1]!==viewed.id||Number(found[2])!==viewed.version||found[3]!==revision()||
+   const found=/^\[纠错 (BV\w{10}) v(\d+(?:\.\d+)?) ([0-9a-f]{12}) T([1-3]) M(\d+)\]/.exec(item.title);
+   if(!found||found[1]!==viewed.id||found[2]!==String(viewed.version)||found[3]!==revision()||
       !Number.isSafeInteger(item.number)||item.number<=0||item.pull_request||item.state!=='open')return null;
    const i=Number(found[4])-1,n=Number(found[5]);
    if(i>=viewed.tracks||n<1||n>viewed.bars)return null;
